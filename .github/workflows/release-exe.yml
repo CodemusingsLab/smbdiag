@@ -1,0 +1,99 @@
+name: Build EXE and attach to release
+
+on:
+  release:
+    types: [published]
+  # Manual re-run against an existing release/tag
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to build and attach to (e.g. v1.2.3)"
+        required: true
+        type: string
+
+permissions:
+  contents: write   # needed to upload release assets
+
+env:
+  # ---------- Per-project settings: edit these ----------
+  APP_NAME: ${{ github.event.repository.name }}        # EXE name (no extension)
+  ENTRY_POINT: main.py                                 # script PyInstaller starts from
+  PYTHON_VERSION: "3.12"
+  ONEFILE: "true"                                      # "true" = single .exe, "false" = folder zipped
+  WINDOWED: "false"                                    # "true" hides the console (GUI apps)
+  ICON: ""                                             # e.g. assets/app.ico (leave empty for none)
+  # Extra PyInstaller flags. Windows uses ';' in --add-data.
+  # Example: --add-data "assets;assets" --hidden-import some_module
+  PYINSTALLER_EXTRA_ARGS: ""
+  # Metadata written into version.txt (shown in the EXE's Properties > Details)
+  COMPANY_NAME: ${{ github.repository_owner }}
+  FILE_DESCRIPTION: ${{ github.event.repository.description }}
+  VERSION_TEMPLATE: packaging/version.template.txt
+
+jobs:
+  build-exe:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Check out the release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller
+          if [ -f requirements.txt ]; then
+            pip install -r requirements.txt
+          elif [ -f pyproject.toml ]; then
+            pip install .
+          fi
+
+      - name: Generate version.txt from the release tag
+        run: |
+          python packaging/render_version.py \
+            --template "$VERSION_TEMPLATE" \
+            --out version.txt \
+            --tag "$RELEASE_TAG" \
+            --name "$APP_NAME" \
+            --company "$COMPANY_NAME" \
+            --description "$FILE_DESCRIPTION"
+          echo "----- version.txt -----"
+          cat version.txt
+
+      - name: Build with PyInstaller
+        run: |
+          ARGS=(--noconfirm --clean --name "$APP_NAME" --version-file version.txt)
+          if [ "$ONEFILE" = "true" ]; then ARGS+=(--onefile); else ARGS+=(--onedir); fi
+          if [ "$WINDOWED" = "true" ]; then ARGS+=(--windowed); fi
+          if [ -n "$ICON" ]; then ARGS+=(--icon "$ICON"); fi
+          # eval lets quoted paths inside PYINSTALLER_EXTRA_ARGS work
+          eval pyinstaller "${ARGS[@]}" $PYINSTALLER_EXTRA_ARGS '"$ENTRY_POINT"'
+
+      - name: Package and checksum
+        run: |
+          if [ "$ONEFILE" = "true" ]; then
+            ASSET="${APP_NAME}-${RELEASE_TAG}-windows-x64.exe"
+            cp "dist/${APP_NAME}.exe" "$ASSET"
+          else
+            ASSET="${APP_NAME}-${RELEASE_TAG}-windows-x64.zip"
+            (cd dist && python -m zipfile -c "../$ASSET" "$APP_NAME")
+          fi
+          sha256sum "$ASSET" > "$ASSET.sha256"
+          echo "ASSET=$ASSET" >> "$GITHUB_ENV"
+
+      - name: Upload to the release
+        run: gh release upload "$RELEASE_TAG" "$ASSET" "$ASSET.sha256" --clobber
