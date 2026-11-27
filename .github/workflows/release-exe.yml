@@ -16,15 +16,27 @@ permissions:
 
 env:
   # ---------- Per-project settings: edit these ----------
-  APP_NAME: ${{ github.event.repository.name }}        # EXE name (no extension)
-  ENTRY_POINT: main.py                                 # script PyInstaller starts from
+  # EXE name (no extension)
+  APP_NAME: ${{ github.event.repository.name }}
+
+  # script PyInstaller starts from
+  ENTRY_POINT: main.py
+
   PYTHON_VERSION: "3.12"
-  ONEFILE: "true"                                      # "true" = single .exe, "false" = folder zipped
-  WINDOWED: "false"                                    # "true" hides the console (GUI apps)
-  ICON: ""                                             # e.g. assets/app.ico (leave empty for none)
+
+  # "true" = single .exe, "false" = folder zipped
+  ONEFILE: "false"
+
+  # "true" hides the console (GUI apps)
+  WINDOWED: "false"
+
+  # e.g. assets/app.ico (leave empty for none)
+  ICON: ""
+
   # Extra PyInstaller flags. Windows uses ';' in --add-data.
   # Example: --add-data "assets;assets" --hidden-import some_module
-  PYINSTALLER_EXTRA_ARGS: ""
+  PYINSTALLER_EXTRA_ARGS: "--noupx"
+
   # Metadata written into version.txt (shown in the EXE's Properties > Details)
   COMPANY_NAME: ${{ github.repository_owner }}
   FILE_DESCRIPTION: ${{ github.event.repository.description }}
