@@ -20,7 +20,7 @@ env:
   APP_NAME: ${{ github.event.repository.name }}
 
   # script PyInstaller starts from
-  ENTRY_POINT: main.py
+  ENTRY_POINT: run.py
 
   PYTHON_VERSION: "3.12"
 
