@@ -89,6 +89,7 @@ jobs:
       - name: Build with PyInstaller
         run: |
           ARGS=(--noconfirm --clean --name "$APP_NAME" --version-file version.txt)
+          ARGS+=(--add-data "smbdiag/diag/windows_smb_details.ps1;smbdiag/diag")
           if [ "$ONEFILE" = "true" ]; then ARGS+=(--onefile); else ARGS+=(--onedir); fi
           if [ "$WINDOWED" = "true" ]; then ARGS+=(--windowed); fi
           if [ -n "$ICON" ]; then ARGS+=(--icon "$ICON"); fi
