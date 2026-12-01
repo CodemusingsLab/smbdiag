@@ -7,6 +7,7 @@ import logging
 import math
 import os
 import sys
+from getpass import getpass
 
 from pathlib import Path
 
@@ -47,11 +48,23 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default="smbprotocol",
         help="SMB implementation to use with --share-path (default: %(default)s)",
     )
+    p.add_argument(
+        "-u",
+        "--username",
+        help="username for smbprotocol authentication; prompts for its password",
+    )
     p.add_argument("-v", "--verbose", action="store_true", help="show debug output on console")
     args = p.parse_args(argv)
 
     if args.smb_stack == "windows" and not args.share_path:
         p.error("--smb-stack windows requires --share-path")
+    if args.username is not None:
+        if not args.share_path:
+            p.error("--username requires --share-path")
+        if args.smb_stack == "windows":
+            p.error("--username is for smbprotocol; Windows uses the current logon")
+        if not args.username.strip():
+            p.error("--username must not be empty")
     return args
 
 def main(argv: list[str] | None = None) -> int:
@@ -77,10 +90,21 @@ def main(argv: list[str] | None = None) -> int:
                 )
             smb_ok = test_smb_windows(args.share_path, timeout=args.timeout)
         else:
+            auth = AuthContext()
+            if args.username is not None:
+                try:
+                    password = getpass(f"Password for {args.username}: ")
+                except EOFError:
+                    logging.getLogger(__name__).error(
+                        "No password was provided at the prompt"
+                    )
+                    return 1
+                auth = AuthContext(username=args.username, password=password)
+
             smb_ok = test_smb(
                 args.host,
                 args.share_path,
-                AuthContext(),
+                auth,
                 port=args.port,
                 timeout=args.timeout,
             )
