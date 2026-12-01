@@ -93,8 +93,11 @@ jobs:
           if [ "$ONEFILE" = "true" ]; then ARGS+=(--onefile); else ARGS+=(--onedir); fi
           if [ "$WINDOWED" = "true" ]; then ARGS+=(--windowed); fi
           if [ -n "$ICON" ]; then ARGS+=(--icon "$ICON"); fi
-          # eval lets quoted paths inside PYINSTALLER_EXTRA_ARGS work
-          eval pyinstaller "${ARGS[@]}" $PYINSTALLER_EXTRA_ARGS '"$ENTRY_POINT"'
+          EXTRA_ARGS=()
+          if [ -n "$PYINSTALLER_EXTRA_ARGS" ]; then
+            eval "EXTRA_ARGS=($PYINSTALLER_EXTRA_ARGS)"
+          fi
+          pyinstaller "${ARGS[@]}" "${EXTRA_ARGS[@]}" "$ENTRY_POINT"
 
       - name: Package and checksum
         run: |
