@@ -41,6 +41,8 @@ env:
   COMPANY_NAME: ${{ github.repository_owner }}
   FILE_DESCRIPTION: ${{ github.event.repository.description }}
   VERSION_TEMPLATE: packaging/version.template.txt
+  # ---------- Per-project settings: end ----------
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
 
 jobs:
   build-exe:
